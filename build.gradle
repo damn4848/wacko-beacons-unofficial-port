@@ -3,7 +3,8 @@ plugins {
     id 'maven-publish'
 }
 
-version = project.mod_version
+// 产物版本号格式：<minecraft_version>-<mod_version>，例如 26.2-0.1.0
+version = "${project.minecraft_version}-${project.mod_version}"
 group = project.maven_group
 
 base {

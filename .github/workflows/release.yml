@@ -1,5 +1,6 @@
-# 打 tag（如 v2.0.1）时自动构建并发布 GitHub Release
-# jar 自动命名为 wacko-beacons-unofficial-port-<tag版本>.jar
+# 打 tag（如 v26.2-0.1.0）时自动构建并发布 GitHub Release
+# tag 去掉前缀 v 后按第一个 '-' 拆分：前半为 minecraft_version，后半为 mod_version
+# jar 自动命名为 wacko-beacons-unofficial-port-<minecraft_version>-<mod_version>.jar（如 ...-26.2-0.1.0.jar）
 name: release
 on:
   push:
@@ -25,7 +26,11 @@ jobs:
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build with version from tag
-        run: ./gradlew build -Pmod_version=${GITHUB_REF_NAME#v}
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          MC_VERSION="${TAG%%-*}"
+          MOD_VERSION="${TAG#*-}"
+          ./gradlew build -Pminecraft_version="${MC_VERSION}" -Pmod_version="${MOD_VERSION}"
       - name: create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
