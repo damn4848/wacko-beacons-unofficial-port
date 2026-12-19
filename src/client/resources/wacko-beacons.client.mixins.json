@@ -4,9 +4,12 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "BeaconBlockEntityMixin",
-    "BeaconScreenButtonMixin",
     "BeaconMenuMixin",
-    "BeaconApplyEffectsMixin"
+    "BeaconApplyEffectsMixin",
+    "BeaconScreenButtonMixin",
+    "BeaconPowerButtonAccessor",
+    "ContainerScreenAccessor",
+    "BeaconScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

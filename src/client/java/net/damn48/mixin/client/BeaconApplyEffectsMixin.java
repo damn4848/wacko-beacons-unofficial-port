@@ -1,61 +1,43 @@
 package net.damn48.mixin.client;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
-import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.List;
-import java.util.Objects;
+import org.spongepowered.asm.mixin.injection.Constant;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
 /**
- * 效果施加修复：移除副效果必须 4 级的硬编码门槛。
+ * 效果施加修复：取消辅助效果与 II 级效果必须达到 4 级（满级金字塔）的硬编码门槛。
  *
- * <p>原版 {@code applyEffects} 即使通过了 {@code updateEffects} 校验，
- * 也会被 {@code levels >= 4} 的门槛拦下——副效果（如 Regeneration II）
- * 在低级信标上根本不会被施加。本 Mixin 取消原版逻辑，改为
- * 去掉等级门槛的等效实现。</p>
- *
- * <p>⚠️ 使用 {@code @Inject + cancel} 而非 {@code @Overwrite}：非破坏式
- * 重写会保留原方法体与全部注入点，避免与其他模组（如 carpet-org-addition
- * 的 {@code BeaconBlockEntityMixin}，用 mixinextras {@code @WrapOperation}
- * 注入 {@code applyEffects}）发生注入冲突导致启动崩溃。</p>
- *
+ * <p>原版 {@code applyEffects} 中共有两处对常量 4 的比较 {@code levels >= 4}：</p>
  * <ul>
- *   <li>主/副效果相同 → 主效果以 II 级（amplifier 1）施加，任意等级</li>
- *   <li>副效果与主效果不同 → 副效果直接以 II 级施加，任意等级（与 GUI 的 "II" 标签一致）</li>
+ *   <li>第一处决定「主、副效果相同 → 以 amplifier = 1（II 级）施加主效果」；</li>
+ *   <li>第二处决定「主、副效果不同 → 再以 amplifier = 0（I 级）施加副效果」。</li>
  * </ul>
- * 其余逻辑（作用范围、时长、环境效果、可见性）与原版一致。
+ *
+ * <p>本 Mixin 用 {@code @ModifyConstant} 把这两处的 4 改为 0，相当于取消等级门槛，
+ * 其余逻辑完全交给原版：</p>
+ * <ul>
+ *   <li>只选主效果 → 原版以 amplifier = 0 正常施加主效果；</li>
+ *   <li>主、副效果不同 → 两个效果分别生效；</li>
+ *   <li>主、副效果相同 → 只施加该效果，amplifier = 1，即 II 级。</li>
+ * </ul>
+ *
+ * <p>作用半径、持续时长仍按信标实际等级计算，未做任何修改；
+ * 原版方法体没有被取消或重写。</p>
+ *
+ * <p>⚠ 为何不用 {@code @Inject + cancel}：carpet-org-addition 的
+ * {@code BeaconBlockEntityMixin} 通过 mixinextras 的 {@code @WrapOperation}
+ * 注入本方法内对 {@code getEntitiesOfClass} 的调用，用来改写信标作用范围
+ * （{@code BEACON_RANGE_EXPAND} / {@code BEACON_WORLD_HEIGHT} 规则）。
+ * 一旦取消原方法，它的注入点就永远不会执行，导致其范围规则静默失效。
+ * {@code @ModifyConstant} 只改写两处比较用的常量，不拦截方法调用，双方可以共存。</p>
  */
 @Mixin(BeaconBlockEntity.class)
 public class BeaconApplyEffectsMixin {
-    @Inject(method = "applyEffects", at = @At("HEAD"), cancellable = true)
-    private static void wacko$applyEffects(Level level, BlockPos pos, int levels, Holder<MobEffect> primaryPower, Holder<MobEffect> secondaryPower, CallbackInfo ci) {
-        // 与原版一致的提前返回条件：客户端侧或没有主效果时不做任何事
-        if (level.isClientSide() || primaryPower == null) {
-            return;
-        }
-        ci.cancel();
-        double d = levels * 10 + 10;
-        int amplifier = Objects.equals(primaryPower, secondaryPower) ? 1 : 0;
-        int duration = (9 + levels * 2) * 20;
-        AABB aabb = new AABB(pos).inflate(d).expandTowards(0.0, level.getHeight(), 0.0);
-        List<Player> list = level.getEntitiesOfClass(Player.class, aabb);
-        for (Player player : list) {
-            player.addEffect(new MobEffectInstance(primaryPower, duration, amplifier, true, true));
-        }
-        if (secondaryPower != null && !Objects.equals(primaryPower, secondaryPower)) {
-            for (Player player : list) {
-                player.addEffect(new MobEffectInstance(secondaryPower, duration, 1, true, true));
-            }
-        }
+
+    @ModifyConstant(method = "applyEffects", constant = @Constant(intValue = 4))
+    private static int wacko$removeLevelGate(int original) {
+        return 0;
     }
 }

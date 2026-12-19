@@ -8,16 +8,18 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * 服务端校验绕过：低级信标也能写入高级效果。
+ * 服务端校验绕过：低级信标也能写入原本需要更高等级的效果。
  *
- * <p>26.2 中服务端 {@code BeaconMenu.updateEffects} 会调用
- * {@code BeaconBlockEntity.validateEffects} 校验：副效果要求信标达到 4 级、
- * 主/副效果必须当前等级可达，校验失败会直接断开玩家连接。
- * 本 Mixin 将该校验恒重定向为通过，使 1 级信标也能写入 Strength I
- * 等本不该获得的效果。</p>
+ * <p>在 26.3 中，服务端 {@code BeaconMenu.updateEffects} 会调用
+ * {@code BeaconBlockEntity.validateEffects(primary, secondary, levels)} 校验：
+ * 副效果要求信标达到 4 级，效果本身也有各自的最低需求等级；
+ * 校验失败会返回 false，由菜单拒绝此次修改（不会写入方块实体）。</p>
  *
- * <p>⚠️ 该 Mixin 在客户端环境：单机（集成服务端）直接生效；
- * 独立服务器必须同样安装本模组才生效。</p>
+ * <p>本 Mixin 用 {@code @Redirect} 让这次校验恒返回 {@code true}，
+ * 使界面任意等级下选中的主、副效果都能正常提交并保存。</p>
+ *
+ * <p>⚠ 本 Mixin 位于客户端源码集：单人游戏（集成服务端）中生效；
+ * 独立服务端必须在服务端同样安装本模组，效果才会生效。</p>
  */
 @Mixin(BeaconMenu.class)
 public class BeaconMenuMixin {

@@ -1,33 +1,44 @@
 package net.damn48.mixin.client;
 
-import net.minecraft.world.level.block.entity.BeaconBlockEntity;
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.core.Holder;
+import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
 import java.util.List;
 
+/**
+ * 扩展信标可选效果：主效果与辅助效果都提供全部 6 种效果。
+ *
+ * <p>{@code BEACON_EFFECTS} 是「按行」的效果表：</p>
+ * <ul>
+ *   <li>第 0~2 层供主效果按钮使用，原版每一层生成一排（按钮 tier 即层号 0/1/2）；</li>
+ *   <li>第 3 层供辅助效果槽位使用，原版只取它来生成「升级到 II 级」的按钮。</li>
+ * </ul>
+ *
+ * <p>这里前 3 层保持原版内容（每层 2 个）；第 3 层改为同样的 6 种效果。
+ * 于是原版 {@code BeaconScreen.init()} 会自动生成 6 个主效果按钮与
+ * 6 个真正的辅助效果按钮（{@code isPrimary = false}，tier = 3），
+ * 不需要反射或伪造内部类实例。等级需求仍由原版
+ * {@code getRequiredLevelsFor} 从第 0~2 层读取，因此没有改变。</p>
+ *
+ * <p>注意：原版还会额外生成一个冗余的 {@code BeaconUpgradePowerButton}，
+ * 它由 {@link BeaconScreenMixin} 隐藏并重新排布辅助按钮。</p>
+ */
 @Mixin(BeaconBlockEntity.class)
 public class BeaconBlockEntityMixin {
-    /**
-     * 漏洞一实现（Regeneration II）。
-     *
-     * <p>服务端只校验「所选效果是否属于合法信标效果列表」，而不校验
-     * 「它是否可以作为主效果」，且只在主副效果相同时才要求 4 层金字塔。
-     * 该字段在 Mixin 应用时以这里的值替换目标类的静态字段，使
-     * Regeneration 通过服务端校验，从而可在不建满金字塔的情况下
-     * 选择 Regeneration II。</p>
-     *
-     * <p>⚠️ 与 vanilla 值保持一致的说明：本移植版未改动逻辑，
-     * 保持原项目（getcmdrolled/wacko-beacons）的原始取值。</p>
-     */
+
     @Shadow
     public static final List<List<Holder<MobEffect>>> BEACON_EFFECTS = List.of(
         List.of(MobEffects.SPEED, MobEffects.HASTE),
         List.of(MobEffects.REGENERATION, MobEffects.RESISTANCE),
         List.of(MobEffects.JUMP_BOOST, MobEffects.STRENGTH),
-        List.of()
+        List.of(
+            MobEffects.SPEED, MobEffects.HASTE,
+            MobEffects.REGENERATION, MobEffects.RESISTANCE,
+            MobEffects.JUMP_BOOST, MobEffects.STRENGTH
+        )
     );
 }
